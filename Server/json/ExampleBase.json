@@ -1,0 +1,14 @@
+{
+  "Count": 42,
+  "MaxId": "9223372036854775807",
+  "Ratio": 0.123456789012345,
+  "Note": null,
+  "Enabled": true,
+  "Options": {
+    "mode": "auto",
+    "limits": [
+      1,
+      2
+    ]
+  }
+}

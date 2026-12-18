@@ -1,0 +1,29 @@
+{
+  "alpha": {
+    "101": {
+      "2": {
+        "Group": "alpha",
+        "Id": 101,
+        "Version": "2",
+        "Scale": 0.5,
+        "Note": "Optional text",
+        "Label": "Second",
+        "Enabled": false,
+        "Values": []
+      },
+      "9223372036854775807": {
+        "Group": "alpha",
+        "Id": 101,
+        "Version": "9223372036854775807",
+        "Scale": 1.25,
+        "Note": null,
+        "Label": "Demo",
+        "Enabled": true,
+        "Values": [
+          1,
+          2
+        ]
+      }
+    }
+  }
+}

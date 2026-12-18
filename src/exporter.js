@@ -346,7 +346,9 @@ function parseNormalSheet(worksheet, filePath, metadata) {
     keyPaths.add(signature);
     records.push({ keys, values });
   }
-  if (!hasDataRow) errors.push(new ConfigError('normal 表没有数据行', locationOf(filePath, worksheet, 'A7')));
+  if (!hasDataRow && metadata.required) {
+    errors.push(new ConfigError('normal 表没有数据行', locationOf(filePath, worksheet, 'A7')));
+  }
   throwCollected(errors);
   return { ...metadata, fields, records };
 }

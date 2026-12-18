@@ -1,0 +1,27 @@
+{
+  "alpha": {
+    "101": {
+      "2": {
+        "Group": "alpha",
+        "Id": 101,
+        "Version": "2",
+        "Ratio": 0.75,
+        "Label": "Second",
+        "Enabled": false,
+        "Values": []
+      },
+      "9223372036854775807": {
+        "Group": "alpha",
+        "Id": 101,
+        "Version": "9223372036854775807",
+        "Ratio": 0.123456789012345,
+        "Label": "Demo",
+        "Enabled": true,
+        "Values": [
+          1,
+          2
+        ]
+      }
+    }
+  }
+}

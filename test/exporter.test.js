@@ -59,7 +59,9 @@ async function writeTypedNormal(filePath, options = {}) {
   sheet.getRow(4).values = ['sc', 'sc', 'c', 'sc', 'c', 's', 'c'];
   sheet.getRow(5).values = ['itemType', 'itemId', 'itemName', 'serial', 'payload', 'serverOnly', 'optionalText'];
   sheet.getRow(6).values = ['int', 'int', 'string', 'long', 'json', 'string', 'string?'];
-  sheet.getRow(7).values = [1, 1001, 'Sword', '9223372036854775806', '{ power: 10 }', 'secret', options.optionalText ?? null];
+  if (!options.empty) {
+    sheet.getRow(7).values = [1, 1001, 'Sword', '9223372036854775806', '{ power: 10 }', 'secret', options.optionalText ?? null];
+  }
   if (options.duplicate) {
     sheet.getRow(8).values = [1, 1001, 'Duplicate', '2', '{}', 'secret', null];
   }
@@ -67,27 +69,42 @@ async function writeTypedNormal(filePath, options = {}) {
   await workbook.xlsx.writeFile(filePath);
 }
 
-test('current example workbooks generate one descriptor per real config table', async () => {
+test('generic example workbook covers both endpoints and all supported types', async () => {
   const configurations = await loadConfigurations(ROOT);
-  assert.deepEqual(configurations.map((config) => config.name), [
-    'BuildEventChapterConfig',
-    'BuildEventStageConfig',
-    'BuildEventStageDependencyConfig',
-    'BuildEventStageSpineConfig',
-    'BuildEventStageEffectConfig',
-    'BuildEventSpineConfig',
-    'BuildEventDialogueConfig',
-    'BuildEventAudioConfig',
-    'GlobalBaseConfig',
-    'ItemNormalConfig',
-    'LocalizationTextConfig'
-  ]);
+  assert.deepEqual(configurations.map((config) => config.name), ['ExampleBase', 'ExampleNormal']);
+  const [base, normal] = configurations;
+  const types = ['bool', 'double', 'float', 'int', 'json', 'long', 'string', 'string?'];
+  assert.deepEqual(base.entries.map((entry) => entry.type).sort(), types);
+  assert.deepEqual([...new Set(normal.fields.map((field) => field.type))].sort(), types);
+
+  const maxInt64 = '9223372036854775807';
+  const ratio = 0.123456789012345;
+  const expected = {
+    client: [
+      { Count: 42, MaxId: maxInt64, Scale: 1.25, Label: 'Demo', Note: null, Enabled: true },
+      { Group: 'alpha', Id: 101, Version: maxInt64, Scale: 1.25, Note: null, Label: 'Demo', Enabled: true, Values: [1, 2] }
+    ],
+    server: [
+      { Count: 42, MaxId: maxInt64, Ratio: ratio, Note: null, Enabled: true, Options: { mode: 'auto', limits: [1, 2] } },
+      { Group: 'alpha', Id: 101, Version: maxInt64, Ratio: ratio, Label: 'Demo', Enabled: true, Values: [1, 2] }
+    ]
+  };
+  for (const target of ['client', 'server']) {
+    const artifacts = createArtifacts(configurations, target);
+    for (const artifact of artifacts) {
+      assert.deepEqual(decode(artifact.bytes), JSON.parse(artifact.json));
+    }
+    assert.deepEqual(artifacts[0].data, expected[target][0]);
+    assert.deepEqual(artifacts[1].data.alpha['101'][maxInt64], expected[target][1]);
+    assert.equal(artifacts[1].data.alpha['101']['2'].Enabled, false);
+  }
+
   const source = generateCSharp(configurations);
-  assert.match(source, /public static class GlobalBaseConfig/);
-  assert.match(source, /public static int StartGold/);
-  assert.match(source, /TryGet\(int itemType, int itemId, out ItemNormalConfigRow row\)/);
-  assert.match(source, /TryGet\(string tableName, string key, out LocalizationTextConfigRow row\)/);
-  assert.match(source, /new ConfigDescriptor\("LocalizationTextConfig", false,/);
+  assert.match(source, /public static class ExampleBase/);
+  assert.match(source, /public static int Count/);
+  assert.match(source, /TryGet\(string Group, int Id, long Version, out ExampleNormalRow row\)/);
+  assert.match(source, /new ConfigDescriptor\("ExampleNormal", false,/);
+  assert.doesNotMatch(source, /\bRatio\b/);
   assert.doesNotMatch(source, /ConfigStageDefinition|public const string StageId|EnsureLoadedAsync|ConfigLoadPolicy/);
 });
 
@@ -113,6 +130,19 @@ test('Required metadata and nullable strings are emitted into generated bindings
   const source = generateCSharp(configurations);
   assert.match(source, /ReadOptionalString/);
   assert.match(source, /new ConfigDescriptor\("TypedConfig", false,/);
+});
+
+test('empty normal sheets are allowed only when optional', async (t) => {
+  const directory = await temporaryDirectory(t);
+  const file = path.join(directory, 'Empty.xlsx');
+  await writeTypedNormal(file, { required: false, empty: true });
+  const [config] = await loadConfigurations(directory);
+  assert.deepEqual(buildData(config, 'client'), {});
+  assert.deepEqual(buildData(config, 'server'), {});
+  assert.match(generateCSharp([config]), /new ConfigDescriptor\("TypedConfig", false,/);
+
+  await writeTypedNormal(file, { required: true, empty: true });
+  await assert.rejects(loadConfigurations(directory), /normal 表没有数据行/);
 });
 
 test('localization migration writes the optional normal table contract', async (t) => {
